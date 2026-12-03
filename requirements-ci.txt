@@ -1,2 +1,4 @@
 pytest
 nbformat
+Pillow>=10,<14
+filelock>=3,<4

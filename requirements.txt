@@ -1,0 +1,6 @@
+prefect>=3,<4
+ultralytics>=8.3,<9
+kagglehub>=0.3,<2
+wandb>=0.19,<1
+Pillow>=10,<14
+filelock>=3,<4

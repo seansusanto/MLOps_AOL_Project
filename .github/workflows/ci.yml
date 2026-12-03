@@ -23,7 +23,7 @@ jobs:
       - name: Set Up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.11"
           cache: "pip"
           cache-dependency-path: requirements-ci.txt
 
@@ -34,4 +34,58 @@ jobs:
 
       - name: Run Automated Tests
         run: |
-          python -m pytest tests/ -v
+          python -m pytest tests/ -v -m 'not integration'
+
+  integration:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install CPU runtime
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt -r requirements-ci.txt
+      - name: Exercise Prefect, YOLO, W&B offline, and batch monitoring
+        run: python -m pytest tests/ -v -m integration
+
+  deliver-batch-model:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install CPU runtime
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+      - name: Train, evaluate, and run a batch on the holdout
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          WANDB_MODE: offline
+        run: |
+          python -m mlops.pipeline train
+          active=$(python -c 'import json; print(json.load(open("artifacts/active.json"))["version"])')
+          python -m mlops.pipeline batch --images "artifacts/releases/$active/dataset/test" --labeled
+      - uses: actions/upload-artifact@v7
+        with:
+          name: garbage-batch-${{ github.run_number }}
+          if-no-files-found: error
+          path: |
+            artifacts/active.json
+            artifacts/releases/*/model.pt
+            artifacts/releases/*/metadata.json
+            artifacts/releases/*/holdout_predictions.csv
+            artifacts/batches/*/
+            artifacts/wandb/offline-run-*/
