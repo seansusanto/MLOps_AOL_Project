@@ -1,3 +1,3 @@
 "halo saya wincent"
 
-wincen ketua
+wincen ketua, c'mon bro
