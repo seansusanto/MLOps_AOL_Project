@@ -1,11 +1,16 @@
+
 from pathlib import Path
 import nbformat
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
-NOTEBOOK_PATH = ROOT / "Klasifikasi_Sampah(2).ipynb"
-MODEL_PATH = ROOT / "best.pt"
+NOTEBOOK_PATH = ROOT / "Klasifikasi_Sampah.ipynb"
+
+MODEL_PATHS = [
+    ROOT / "yolo11n-cls.pt",
+    ROOT / "yolo11s-cls.pt"
+]
 
 
 def test_notebook_exists():
@@ -36,11 +41,14 @@ def test_training_components_exist():
     )
 
     required_components = [
-        "kagglehub.dataset_download",
+        "kagglehub.dataset_download(",
         "from ultralytics import YOLO",
-        "wandb.sweep",
-        "wandb.agent",
-        "model.train("
+        "wandb.login()",
+        "wandb.sweep(",
+        "wandb.agent(",
+        "model.train(",
+        "yolo11n-cls.pt",
+        "yolo11s-cls.pt"
     ]
 
     for component in required_components:
@@ -50,5 +58,9 @@ def test_training_components_exist():
 
 
 def test_model_weights_exist():
-    assert MODEL_PATH.is_file()
-    assert MODEL_PATH.stat().st_size > 0
+    for model_path in MODEL_PATHS:
+        assert model_path.is_file(), (
+            f"Model not found: {model_path.name}"
+        )
+
+        assert model_path.stat().st_size > 0
